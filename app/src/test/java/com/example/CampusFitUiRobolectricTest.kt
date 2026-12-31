@@ -116,13 +116,22 @@ class CampusFitUiRobolectricTest {
         scrollTodayTo("today_water_ml")
         composeTestRule.onNodeWithTag("today_water_ml").assertTextEquals("250")
 
-        // Switch to Week tab and verify weekly totals
+        // Switch to Week tab and verify weekly totals and tappable missing day
         composeTestRule.onNodeWithTag("nav_week_tab").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("week_active_total").assertTextEquals("18")
         composeTestRule.onNodeWithTag("week_scroll_list")
             .performScrollToNode(hasTestTag("week_bar_chart_card"))
         composeTestRule.onNodeWithTag("week_bar_chart_card").assertIsDisplayed()
+
+        val earliestDayKey = viewModel.uiState.value.weekDays.first().dateKey
+        composeTestRule.onNodeWithTag("week_bar_$earliestDayKey").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("week_scroll_list")
+            .performScrollToNode(hasTestTag("week_day_empty_state"))
+        composeTestRule.onNodeWithTag("week_selected_day_active").assertTextEquals("Active: 0 min")
+        composeTestRule.onNodeWithTag("week_selected_day_water").assertTextEquals("0 mL")
+        composeTestRule.onNodeWithTag("week_day_empty_state").assertIsDisplayed()
     }
 
     @Test

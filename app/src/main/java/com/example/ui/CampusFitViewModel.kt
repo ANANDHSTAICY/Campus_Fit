@@ -161,8 +161,10 @@ class CampusFitViewModel(
     fun undoLastWaterToday(): WaterEntry? {
         refreshDateIfChanged()
         val lastToday = snapshot.waterDrinks
-            .filter { it.dateKey == currentTodayKey }
-            .maxByOrNull { it.createdAtMillis }
+            .withIndex()
+            .filter { it.value.dateKey == currentTodayKey }
+            .maxWithOrNull(compareBy({ it.value.createdAtMillis }, { it.index }))
+            ?.value
             ?: return null
         snapshot = snapshot.copy(waterDrinks = snapshot.waterDrinks.filterNot { it.id == lastToday.id })
         persistAndEmit()

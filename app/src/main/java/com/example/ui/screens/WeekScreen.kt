@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,9 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -267,64 +271,81 @@ private fun WeeklyBarChartCard(
                 }
             }
 
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(chartAreaHeight + 68.dp),
             ) {
-                // Dashed goal guideline aligned with the bar area only.
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 24.dp)
-                        .height(chartAreaHeight),
-                ) {
-                    val y = size.height * (1f - goalFractionFromBottom)
-                    drawLine(
-                        color = BorderSage,
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = 1.5.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
-                    )
+                val barGap = 4.dp
+                val minChartWidth = (48.dp * days.size) + (barGap * (days.size - 1).coerceAtLeast(0))
+                val needsHorizontalScroll = maxWidth < minChartWidth
+                val chartContentModifier = if (needsHorizontalScroll) {
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .width(minChartWidth)
+                        .height(chartAreaHeight + 68.dp)
+                } else {
+                    Modifier.fillMaxSize()
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    days.forEach { day ->
-                        val isSelected = day.dateKey == selectedDateKey
-                        val barFraction = (day.activeMinutes.toFloat() / scaleMax.toFloat()).coerceIn(0f, 1f)
-                        val barColor = when {
-                            day.activeMinutes == 0 -> SageTrack
-                            day.activeMinutes >= goalMinutes -> CampusLime
-                            else -> ForestGreen
-                        }
-                        val barCd = stringResource(
-                            if (isSelected) R.string.week_bar_cd_selected else R.string.week_bar_cd,
-                            day.fullDateLabel,
-                            day.activeMinutes,
+                Box(modifier = chartContentModifier) {
+                    // Dashed goal guideline aligned with the bar area only.
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 24.dp)
+                            .height(chartAreaHeight),
+                    ) {
+                        val y = size.height * (1f - goalFractionFromBottom)
+                        drawLine(
+                            color = BorderSage,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 1.5.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
                         )
+                    }
 
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) LimeSoft else CardWhite)
-                                .clickable { onSelectDay(day.dateKey) }
-                                .padding(horizontal = 2.dp, vertical = 4.dp)
-                                .semantics {
-                                    role = Role.Button
-                                    selected = isSelected
-                                    contentDescription = barCd
-                                }
-                                .testTag("week_bar_${day.dateKey}"),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom,
-                        ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(barGap),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        days.forEach { day ->
+                            val isSelected = day.dateKey == selectedDateKey
+                            val barFraction = (day.activeMinutes.toFloat() / scaleMax.toFloat()).coerceIn(0f, 1f)
+                            val barColor = when {
+                                day.activeMinutes == 0 -> SageTrack
+                                day.activeMinutes >= goalMinutes -> CampusLime
+                                else -> ForestGreen
+                            }
+                            val barCd = stringResource(
+                                if (isSelected) R.string.week_bar_cd_selected else R.string.week_bar_cd,
+                                day.fullDateLabel,
+                                day.activeMinutes,
+                            )
+                            val columnWidthModifier = if (needsHorizontalScroll) {
+                                Modifier.width(48.dp)
+                            } else {
+                                Modifier.weight(1f)
+                            }
+
+                            Column(
+                                modifier = columnWidthModifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) LimeSoft else CardWhite)
+                                    .clickable { onSelectDay(day.dateKey) }
+                                    .padding(horizontal = 2.dp, vertical = 4.dp)
+                                    .semantics {
+                                        role = Role.Button
+                                        selected = isSelected
+                                        contentDescription = barCd
+                                    }
+                                    .testTag("week_bar_${day.dateKey}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
                             Text(
                                 text = day.activeMinutes.toString(),
                                 style = MaterialTheme.typography.labelSmall.copy(
@@ -364,12 +385,13 @@ private fun WeeklyBarChartCard(
                                 color = if (day.isToday || isSelected) ForestGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
-                            Text(
-                                text = day.dayNumberLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
+                                Text(
+                                    text = day.dayNumberLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }

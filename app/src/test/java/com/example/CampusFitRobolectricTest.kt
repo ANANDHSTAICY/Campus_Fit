@@ -222,4 +222,17 @@ class CampusFitRobolectricTest {
         assertEquals(0, state.weekDays[0].activeMinutes)
         assertEquals(0, state.weekDays[6].activeMinutes)
     }
+
+    @Test
+    fun `two rapid water taps in the same millisecond undo in LIFO order`() {
+        val vm = newViewModel()
+        vm.addWaterDrink()
+        vm.addWaterDrink() // same fakeNowMillis
+        assertEquals(500, vm.uiState.value.todayWaterMl)
+
+        val undone = vm.undoLastWaterToday()
+        assertNotNull(undone)
+        assertEquals(250, vm.uiState.value.todayWaterMl)
+        assertEquals(1, vm.uiState.value.todayDrinkCount)
+    }
 }
